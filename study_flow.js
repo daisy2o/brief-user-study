@@ -96,7 +96,7 @@ function answered(q,store){ const v=store[q.id]; if(!shown(q)) return true;
   return !requiresText(q,v)||!!String(store[q.id+'_text']||'').trim(); }
 function qHtml(q,name,num){ if(!shown(q)) return ''; const store=storeOf(name),v=store[q.id]; let h=`<div class="panel pad" style="margin-top:12px">`;
   if(q.showPick){ const pq=C.A.rQuestions.find(x=>x.id===q.showPick),pv=store[q.showPick],pl=(pq.options.find(o=>o[0]===pv)||[])[1]; if(pl) h+=`<div class="meta" style="margin-bottom:6px;word-break:keep-all">고른 항목 · ${esc(pv==='etc'&&String(store[q.showPick+'_text']||'').trim()?store[q.showPick+'_text']:pl)}</div>`; }
-  h+=`<div class="q">${num?num+'. ':''}${esc(q.q)}${q.type==='multi'?' <span class="meta">(다중 선택)</span>':''}${q.optional?' <span class="meta">(선택)</span>':''}</div>`;
+  h+=`<div class="q">${num?num+'. ':''}${esc(q.q)}${q.type==='multi'?' <span class="meta">(다중 선택)</span>':''}${q.optional?' <span class="meta">(선택)</span>':''}</div>${q.sub?`<div style="font-size:15px;color:var(--body);margin-top:4px;word-break:keep-all">${esc(q.sub)}</div>`:''}`;
   if(q.lead) h+=`<p class="meta">${esc(q.lead)}</p>`;
   if(q.type==='text') h+=`<input type="text" class="line" data-q="${q.id}" data-store="${name}" maxlength="120" placeholder="한 줄로 적어 주세요" value="${esc(v||'')}">`;
   else if(q.type==='multi'){ const arr=Array.isArray(v)?v:[]; h+=`<div class="opts ${q.grid?'g2':''}" data-multi="1">${q.options.map(([k,l])=>`<button class="optb ${arr.includes(k)?'sel':''}" aria-pressed="${arr.includes(k)}" data-act="opt" data-multi="1" data-excl="${esc([].concat(q.exclusive||[]).join(','))}" data-q="${q.id}" data-store="${name}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
