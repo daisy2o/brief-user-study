@@ -96,8 +96,8 @@ function answered(q,store){ const v=store[q.id]; if(!shown(q)) return true;
 function qHtml(q,name){ if(!shown(q)) return ''; const store=storeOf(name),v=store[q.id]; let h=`<div class="panel pad" style="margin-top:12px"><div class="q">${esc(q.q)}${q.optional?' <span class="meta">(선택)</span>':''}</div>`;
   if(q.lead) h+=`<p class="meta">${esc(q.lead)}</p>`;
   if(q.type==='text') h+=`<input type="text" class="line" data-q="${q.id}" data-store="${name}" maxlength="120" placeholder="한 줄로 적어 주세요" value="${esc(v||'')}">`;
-  else if(q.type==='multi'){ const arr=Array.isArray(v)?v:[]; h+=`<div class="opts ${q.grid?'g2':''}" data-multi="1">${q.options.map(([k,l])=>`<button class="optb ${arr.includes(k)?'sel':''}" aria-pressed="${arr.includes(k)}" data-act="opt" data-multi="1" data-excl="${esc(q.exclusive||'')}" data-q="${q.id}" data-store="${name}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`; }
-  else h+=`<div class="opts ${q.grid?'g2':''}">${q.options.map(([k,l])=>`<button class="optb ${v===k?'sel':''}" aria-pressed="${v===k}" data-act="opt" data-q="${q.id}" data-store="${name}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
+  else if(q.type==='multi'){ const arr=Array.isArray(v)?v:[]; h+=`<div class="opts ${q.grid?'g2':''}" data-multi="1">${q.options.map(([k,l])=>`<button class="optb ${arr.includes(k)?'sel':''}" aria-pressed="${arr.includes(k)}" data-act="opt" data-multi="1" data-excl="${esc([].concat(q.exclusive||[]).join(','))}" data-q="${q.id}" data-store="${name}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`; }
+  else h+=`<div class="opts ${q.num?'gnum':q.grid?'g2':''}">${q.options.map(([k,l])=>`<button class="optb ${v===k?'sel':''}" aria-pressed="${v===k}" data-act="opt" data-q="${q.id}" data-store="${name}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
   if(q.text&&q.type!=='text'&&v!=null&&(!q.textOnlyWhenRequired||requiresText(q,v))) h+=`<input type="text" class="line" data-q="${q.id}_text" data-store="${name}" maxlength="120" placeholder="${esc(q.text)}${requiresText(q,v)?'':' (선택)'}" value="${esc(store[q.id+'_text']||'')}">`;
   return h+'</div>'; }
 const allDone=(qs,name)=>qs.every(q=>answered(q,storeOf(name)));
@@ -202,7 +202,7 @@ brief:s=>{ const d=S.days[s.day],m=d.market,o=d.opinions,p=d.portfolio,E=evOf(d)
   <button class="fold2" data-act="sources"><span>AI가 본 자료 목록 · ${d.sources.length}건</span><span class="chev">›</span></button></div>`
  +(st.ret!=null?sticky('질문으로 돌아가기','ret'):sticky('브리핑 의견 남기기','next')); },
 bq:()=>{ const qs=[...C.B.questions,...C.B.gQuestions];   /* 판 -12: 브리핑 문항 다섯은 종사자·개인 투자자 같게(투자 경험만 개인 투자자) */
- return note()+`<div class="back"><button data-act="revisit" data-b="0">‹ 브리핑 다시 보기</button><span></span></div><div class="h1">브리핑을 어떻게 쓰시겠어요?</div>${qs.map(q=>qHtml(q,'b')).join('')}`+(mode==='B'?`<h2>투자 경험</h2>${C.B.background.map(q=>qHtml(q,'bbg')).join('')}`:'')
+ return note()+`<div class="back"><button data-act="revisit" data-b="0">‹ 브리핑 다시 보기</button><span></span></div><div class="h1">브리핑 의견</div>${qs.map(q=>qHtml(q,'b')).join('')}`+(mode==='B'?`<h2>투자 경험</h2>${C.B.background.map(q=>qHtml(q,'bbg')).join('')}`:'')
  +sticky(mode==='BA'?'도입 검토로 이동':'제출하기','next',!(allDone(qs,'b')&&(mode!=='B'||allDone(C.B.background,'bbg'))),'<button class="relink" data-act="revisit" data-b="0">브리핑 다시 보기</button>'); },
 /* 판 -11 도입 검토 ① 검토 자료 — 확인 네 가지(이번 사례 한 줄씩), 믿을 수 있게 한 점검, 이 사례의 정리. 수치는 '비교 결과 자세히 보기' 안 */
 rmat:()=>{ const A=C.A,M=A.material;
@@ -246,8 +246,8 @@ $.addEventListener('click',e=>{ const dead=e.target.closest('[data-dead]'); if(d
  if(act==='prof'){st.profile[b.dataset.k]=b.dataset.v; save(); return render();}
  if(act==='pnext'){ if(st.profile.fin==='n'&&st.profile.exp==='none'){ sub={v:'inel'}; log('ineligible'); return render(); } return go(1); }
  if(act==='uninel'){ sub=null; return render(); }
- if(act==='opt'&&b.dataset.multi){ const store=storeOf(b.dataset.store),qid=b.dataset.q,v=b.dataset.v,ex=b.dataset.excl; let arr=Array.isArray(store[qid])?[...store[qid]]:[];
-  arr=arr.includes(v)?arr.filter(x=>x!==v):(v===ex?[v]:[...arr.filter(x=>x!==ex),v]); store[qid]=arr; log('pick',{q:qid,v,on:arr.includes(v)}); return keep(); }
+ if(act==='opt'&&b.dataset.multi){ const store=storeOf(b.dataset.store),qid=b.dataset.q,v=b.dataset.v,ex=(b.dataset.excl||'').split(',').filter(Boolean); let arr=Array.isArray(store[qid])?[...store[qid]]:[];
+  arr=arr.includes(v)?arr.filter(x=>x!==v):(ex.includes(v)?[v]:[...arr.filter(x=>!ex.includes(x)),v]); store[qid]=arr; log('pick',{q:qid,v,on:arr.includes(v)}); return keep(); }
  if(act==='opt'){ const store=storeOf(b.dataset.store), previous=store[b.dataset.q]; store[b.dataset.q]=b.dataset.v;
   if(b.dataset.q==='R2'&&previous==='etc'&&store.R2!=='etc') delete store.R2_text;
   const changedRequest=b.dataset.q==='A2'&&previous!==b.dataset.v;
