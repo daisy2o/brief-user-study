@@ -82,6 +82,7 @@ function toast(m){ let e=document.querySelector('.toast'); if(!e){e=document.cre
 /* ── 문항 ── */
 const storeOf=name=>name==='bg'?st.A.bg:name==='bbg'?(st.B.bg||(st.B.bg={})):name==='b'?st.B.answers:st.A.answers;
 function shown(q){
+  if(q.skipIf&&storeOf(q.skipIf[0])[q.skipIf[1]]===q.skipIf[2]) return false;
   if(!q.when) return true;
   const [key, values]=q.when;
   if(!values.includes(st.A.answers[key])) return false;
@@ -93,12 +94,15 @@ function answered(q,store){ const v=store[q.id]; if(!shown(q)) return true;
   if(q.type==='multi') return !!q.optional||(Array.isArray(v)&&v.length>0);
   if(!q.options.some(([key])=>key===v)) return !!q.optional;
   return !requiresText(q,v)||!!String(store[q.id+'_text']||'').trim(); }
-function qHtml(q,name){ if(!shown(q)) return ''; const store=storeOf(name),v=store[q.id]; let h=`<div class="panel pad" style="margin-top:12px"><div class="q">${esc(q.q)}${q.optional?' <span class="meta">(선택)</span>':''}</div>`;
+function qHtml(q,name,num){ if(!shown(q)) return ''; const store=storeOf(name),v=store[q.id]; let h=`<div class="panel pad" style="margin-top:12px">`;
+  if(q.showPick){ const pq=C.A.rQuestions.find(x=>x.id===q.showPick),pv=store[q.showPick],pl=(pq.options.find(o=>o[0]===pv)||[])[1]; if(pl) h+=`<div class="meta" style="margin-bottom:6px;word-break:keep-all">고른 항목 · ${esc(pv==='etc'&&String(store[q.showPick+'_text']||'').trim()?store[q.showPick+'_text']:pl)}</div>`; }
+  h+=`<div class="q">${num?num+'. ':''}${esc(q.q)}${q.type==='multi'?' <span class="meta">(다중 선택)</span>':''}${q.optional?' <span class="meta">(선택)</span>':''}</div>`;
   if(q.lead) h+=`<p class="meta">${esc(q.lead)}</p>`;
   if(q.type==='text') h+=`<input type="text" class="line" data-q="${q.id}" data-store="${name}" maxlength="120" placeholder="한 줄로 적어 주세요" value="${esc(v||'')}">`;
-  else if(q.type==='multi'){ const arr=Array.isArray(v)?v:[]; h+=`<div class="opts ${q.grid?'g2':''}" data-multi="1">${q.options.map(([k,l])=>`<button class="optb ${arr.includes(k)?'sel':''}" aria-pressed="${arr.includes(k)}" data-act="opt" data-multi="1" data-excl="${esc([].concat(q.exclusive||[]).join(','))}" data-q="${q.id}" data-store="${name}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`; }
+  else if(q.type==='multi'){ const arr=Array.isArray(v)?v:[]; h+=`<div class="opts ${q.grid?'g2':''}" data-multi="1">${q.options.map(([k,l])=>`<button class="optb ${arr.includes(k)?'sel':''}" aria-pressed="${arr.includes(k)}" data-act="opt" data-multi="1" data-excl="${esc([].concat(q.exclusive||[]).join(','))}" data-q="${q.id}" data-store="${name}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
+   if(q.textFor&&arr.includes(q.textFor)) h+=`<input type="text" class="line" data-q="${q.id}_text" data-store="${name}" maxlength="120" placeholder="${esc(q.textLabel)} (선택)" value="${esc(store[q.id+'_text']||'')}">`; }
   else h+=`<div class="opts ${q.num?'gnum':q.grid?'g2':''}">${q.options.map(([k,l])=>`<button class="optb ${v===k?'sel':''}" aria-pressed="${v===k}" data-act="opt" data-q="${q.id}" data-store="${name}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
-  if(q.text&&q.type!=='text'&&v!=null&&(!q.textOnlyWhenRequired||requiresText(q,v))) h+=`<input type="text" class="line" data-q="${q.id}_text" data-store="${name}" maxlength="120" placeholder="${esc(q.text)}${requiresText(q,v)?'':' (선택)'}" value="${esc(store[q.id+'_text']||'')}">`;
+  if(q.text&&q.type==='single'&&v!=null&&(!q.textOnlyWhenRequired||requiresText(q,v))&&(!q.textOnlyFor||q.textOnlyFor.includes(v))) h+=`<input type="text" class="line" data-q="${q.id}_text" data-store="${name}" maxlength="120" placeholder="${esc((q.textBy&&q.textBy[v])||q.text)}${requiresText(q,v)?'':' (선택)'}" value="${esc(store[q.id+'_text']||'')}">`;
   return h+'</div>'; }
 const allDone=(qs,name)=>qs.every(q=>answered(q,storeOf(name)));
 
@@ -202,7 +206,7 @@ brief:s=>{ const d=S.days[s.day],m=d.market,o=d.opinions,p=d.portfolio,E=evOf(d)
   <button class="fold2" data-act="sources"><span>AI가 본 자료 목록 · ${d.sources.length}건</span><span class="chev">›</span></button></div>`
  +(st.ret!=null?sticky('질문으로 돌아가기','ret'):sticky('브리핑 의견 남기기','next')); },
 bq:()=>{ const qs=[...C.B.questions,...C.B.gQuestions];   /* 판 -12: 브리핑 문항 다섯은 종사자·개인 투자자 같게(투자 경험만 개인 투자자) */
- return note()+`<div class="back"><button data-act="revisit" data-b="0">‹ 브리핑 다시 보기</button><span></span></div><div class="h1">브리핑 의견</div>${qs.map(q=>qHtml(q,'b')).join('')}`+(mode==='B'?`<h2>투자 경험</h2>${C.B.background.map(q=>qHtml(q,'bbg')).join('')}`:'')
+ return note()+`<div class="back"><button data-act="revisit" data-b="0">‹ 브리핑 다시 보기</button><span></span></div><div class="h1">브리핑 의견</div>${qs.map((q,i)=>qHtml(q,'b',i+1)).join('')}`+(mode==='B'?`<h2>투자 경험</h2>${C.B.background.map(q=>qHtml(q,'bbg')).join('')}`:'')
  +sticky(mode==='BA'?'도입 검토로 이동':'제출하기','next',!(allDone(qs,'b')&&(mode!=='B'||allDone(C.B.background,'bbg'))),'<button class="relink" data-act="revisit" data-b="0">브리핑 다시 보기</button>'); },
 /* 판 -11 도입 검토 ① 검토 자료 — 확인 네 가지(이번 사례 한 줄씩), 믿을 수 있게 한 점검, 이 사례의 정리. 수치는 '비교 결과 자세히 보기' 안 */
 rmat:()=>{ const A=C.A,M=A.material;
@@ -217,7 +221,7 @@ rmat:()=>{ const A=C.A,M=A.material;
  +sticky('검토 의견으로','next'); },
 /* 판 -11 도입 검토 ② 검토 의견 — 자기 조직에서의 쓰임만 묻는다 */
 review:()=>{ const qs=C.A.rQuestions;
- return note()+`<div class="back"><button data-act="back">‹ 검토 자료 다시 보기</button><span></span></div><div class="h1">귀 조직이라면 어떻게 하시겠어요?</div>${qs.map(q=>qHtml(q,'a')).join('')}`
+ return note()+`<div class="back"><button data-act="back">‹ 검토 자료 다시 보기</button><span></span></div><div class="h1">귀 조직이라면 어떻게 하시겠어요?</div>${qs.map((q,i)=>(q.h2?`<h2>${esc(q.h2)}</h2>`:'')+qHtml(q,'a',i+1)).join('')}`
  +sticky('다음으로','next',!allDone(qs,'a')); },
 aq:()=>{ const A=C.A; return note()+back('뒤로','')+`<div class="h1">하시는 일</div>${A.background.map(q=>qHtml(Object.assign({},q,{grid:true}),'bg')).join('')}`+sticky('제출하기','next',!allDone(A.background,'bg')); },
 end:()=>{ const waiting=SUBMIT&&!st.sentRemote&&!st.sendFail;
@@ -247,9 +251,11 @@ $.addEventListener('click',e=>{ const dead=e.target.closest('[data-dead]'); if(d
  if(act==='pnext'){ if(st.profile.fin==='n'&&st.profile.exp==='none'){ sub={v:'inel'}; log('ineligible'); return render(); } return go(1); }
  if(act==='uninel'){ sub=null; return render(); }
  if(act==='opt'&&b.dataset.multi){ const store=storeOf(b.dataset.store),qid=b.dataset.q,v=b.dataset.v,ex=(b.dataset.excl||'').split(',').filter(Boolean); let arr=Array.isArray(store[qid])?[...store[qid]]:[];
-  arr=arr.includes(v)?arr.filter(x=>x!==v):(ex.includes(v)?[v]:[...arr.filter(x=>!ex.includes(x)),v]); store[qid]=arr; log('pick',{q:qid,v,on:arr.includes(v)}); return keep(); }
+  arr=arr.includes(v)?arr.filter(x=>x!==v):(ex.includes(v)?[v]:[...arr.filter(x=>!ex.includes(x)),v]); store[qid]=arr; if(!arr.includes('etc')) delete store[qid+'_text']; log('pick',{q:qid,v,on:arr.includes(v)}); return keep(); }
  if(act==='opt'){ const store=storeOf(b.dataset.store), previous=store[b.dataset.q]; store[b.dataset.q]=b.dataset.v;
-  if(b.dataset.q==='R2'&&previous==='etc'&&store.R2!=='etc') delete store.R2_text;
+  { const all=[...C.B.questions,...C.B.gQuestions,...C.B.background,...C.A.rQuestions], q=all.find(x=>x.id===b.dataset.q);
+    if(q&&previous!==b.dataset.v&&(q.textOnlyFor||q.textOnlyWhenRequired||q.textBy)) delete store[b.dataset.q+'_text'];
+    all.forEach(x=>{ if((x.when||x.skipIf)&&!shown(x)){ const st2=x.skipIf?storeOf(x.skipIf[0]):st.A.answers; delete st2[x.id]; delete st2[x.id+'_text']; } }); }
   const changedRequest=b.dataset.q==='A2'&&previous!==b.dataset.v;
   if(changedRequest) delete st.A.answers.A2_text;
   if(b.dataset.q==='B2'&&previous==='etc'&&store.B2!=='etc') delete store.B2_text;
